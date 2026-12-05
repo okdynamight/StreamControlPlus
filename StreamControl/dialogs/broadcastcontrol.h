@@ -29,6 +29,7 @@ private:
     void stopRun();
     void resetRun();
     void chooseOutput();
+    void chooseAnimationOutput();
     void startOrResume();
     void pause();
     void stop();
@@ -54,6 +55,10 @@ private:
     QPushButton *animationTwo;
     QPushButton *animationThree;
     QPushButton *animationFour;
+    QPushButton *animationFive;
+    QPushButton *animationSix;
+    QPushButton *animationSeven;
+    QPushButton *animationEight;
     QDialog *animationDialog;
     QLabel *animationOutputLabel;
     QLabel *animationStatusLabel;
@@ -68,14 +73,23 @@ private:
     qint64 remainingAtStart = 0;
     QString state = QStringLiteral("idle");
     QString outputPath;
+    QString animationOutputPath;
     bool triggerOne = false;
     bool triggerTwo = false;
     bool triggerThree = false;
     bool triggerFour = false;
+    bool triggerFive = false;
+    bool triggerSix = false;
+    bool triggerSeven = false;
+    bool triggerEight = false;
     int revisionOne = 0;
     int revisionTwo = 0;
     int revisionThree = 0;
     int revisionFour = 0;
+    int revisionFive = 0;
+    int revisionSix = 0;
+    int revisionSeven = 0;
+    int revisionEight = 0;
 };
 
 #endif

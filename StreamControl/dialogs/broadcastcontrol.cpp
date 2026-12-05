@@ -6,6 +6,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QGridLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
@@ -23,6 +24,7 @@ BroadcastControl::BroadcastControl(QWidget *parent) : QDialog(parent)
     setWindowTitle(tr("Broadcast timers"));
     PortableSettings saved(QStringLiteral("StreamControlPlus"), QStringLiteral("BroadcastControls"));
     outputPath = saved.value("outputPath").toString();
+    animationOutputPath = saved.value("animationOutputPath").toString();
     resize(480, 250);
     auto *layout = new QVBoxLayout(this);
     auto *duration = new QHBoxLayout;
@@ -50,18 +52,24 @@ BroadcastControl::BroadcastControl(QWidget *parent) : QDialog(parent)
     runControls->addWidget(runStartButton); runControls->addWidget(runPauseButton);
     runControls->addWidget(runStopButton); runControls->addWidget(runResetButton);
     layout->addLayout(runControls);
-    auto *destination = new QPushButton(tr("Choose output JSON…"), this); layout->addWidget(destination);
+    auto *destination = new QPushButton(tr("Choose timer output JSON…"), this); layout->addWidget(destination);
     outputLabel = new QLabel(this); outputLabel->setWordWrap(true); layout->addWidget(outputLabel);
     statusLabel = new QLabel(this); statusLabel->setWordWrap(true); layout->addWidget(statusLabel);
 
     animationDialog = new QDialog(parent);
     animationDialog->setWindowTitle(tr("Broadcast Control"));
     auto *animationLayout = new QVBoxLayout(animationDialog);
-    auto *triggers = new QHBoxLayout;
+    auto *triggers = new QGridLayout;
     animationOne = new QPushButton(animationDialog); animationTwo = new QPushButton(animationDialog);
     animationThree = new QPushButton(animationDialog); animationFour = new QPushButton(animationDialog);
-    triggers->addWidget(animationOne); triggers->addWidget(animationTwo); triggers->addWidget(animationThree); triggers->addWidget(animationFour); animationLayout->addLayout(triggers);
-    auto *animationDestination = new QPushButton(tr("Choose shared output JSON…"), animationDialog);
+    animationFive = new QPushButton(animationDialog); animationSix = new QPushButton(animationDialog);
+    animationSeven = new QPushButton(animationDialog); animationEight = new QPushButton(animationDialog);
+    triggers->addWidget(animationOne, 0, 0); triggers->addWidget(animationTwo, 0, 1);
+    triggers->addWidget(animationThree, 0, 2); triggers->addWidget(animationFour, 0, 3);
+    triggers->addWidget(animationFive, 1, 0); triggers->addWidget(animationSix, 1, 1);
+    triggers->addWidget(animationSeven, 1, 2); triggers->addWidget(animationEight, 1, 3);
+    animationLayout->addLayout(triggers);
+    auto *animationDestination = new QPushButton(tr("Choose animation output JSON…"), animationDialog);
     animationLayout->addWidget(animationDestination);
     animationOutputLabel = new QLabel(animationDialog); animationOutputLabel->setWordWrap(true); animationLayout->addWidget(animationOutputLabel);
     animationStatusLabel = new QLabel(animationDialog); animationStatusLabel->setWordWrap(true); animationLayout->addWidget(animationStatusLabel);
@@ -72,7 +80,7 @@ BroadcastControl::BroadcastControl(QWidget *parent) : QDialog(parent)
     auto *pointsButton = new QPushButton(tr("Open subscription points…"), animationDialog);
     animationLayout->addWidget(pointsButton);
     connect(pointsButton, &QPushButton::clicked, points, &QDialog::show);
-    connect(animationDestination, &QPushButton::clicked, this, [this] { chooseOutput(); });
+    connect(animationDestination, &QPushButton::clicked, this, [this] { chooseAnimationOutput(); });
     ticker = new QTimer(this); ticker->setInterval(250);
     connect(ticker, &QTimer::timeout, this, [this] { tick(); });
     connect(destination, &QPushButton::clicked, this, [this] { chooseOutput(); });
@@ -103,6 +111,10 @@ BroadcastControl::BroadcastControl(QWidget *parent) : QDialog(parent)
     });
     connect(animationThree, &QPushButton::clicked, this, [this] { triggerThree = !triggerThree; revisionThree = revisionThree == INT_MAX ? 0 : revisionThree + 1; updateDisplay(); publish(); });
     connect(animationFour, &QPushButton::clicked, this, [this] { triggerFour = !triggerFour; revisionFour = revisionFour == INT_MAX ? 0 : revisionFour + 1; updateDisplay(); publish(); });
+    connect(animationFive, &QPushButton::clicked, this, [this] { triggerFive = !triggerFive; revisionFive = revisionFive == INT_MAX ? 0 : revisionFive + 1; updateDisplay(); publish(); });
+    connect(animationSix, &QPushButton::clicked, this, [this] { triggerSix = !triggerSix; revisionSix = revisionSix == INT_MAX ? 0 : revisionSix + 1; updateDisplay(); publish(); });
+    connect(animationSeven, &QPushButton::clicked, this, [this] { triggerSeven = !triggerSeven; revisionSeven = revisionSeven == INT_MAX ? 0 : revisionSeven + 1; updateDisplay(); publish(); });
+    connect(animationEight, &QPushButton::clicked, this, [this] { triggerEight = !triggerEight; revisionEight = revisionEight == INT_MAX ? 0 : revisionEight + 1; updateDisplay(); publish(); });
     updateDisplay();
 }
 
@@ -116,7 +128,6 @@ void BroadcastControl::showAnimations()
 void BroadcastControl::setStatus(const QString &message)
 {
     statusLabel->setText(message);
-    animationStatusLabel->setText(message);
 }
 
 qint64 BroadcastControl::currentRemaining() const
@@ -173,12 +184,33 @@ void BroadcastControl::chooseOutput()
     if (!path.endsWith(".json", Qt::CaseInsensitive)) path += ".json";
     const QString name = QFileInfo(path).fileName();
     if (name.compare("streamcontrol.json", Qt::CaseInsensitive) == 0 ||
-        name.compare("schedule.json", Qt::CaseInsensitive) == 0) {
+        name.compare("schedule.json", Qt::CaseInsensitive) == 0 ||
+        (!animationOutputPath.isEmpty() && QFileInfo(path).absoluteFilePath().compare(QFileInfo(animationOutputPath).absoluteFilePath(), Qt::CaseInsensitive) == 0)) {
         setStatus(tr("Choose a separate file from the existing overlay and schedule outputs.")); return;
     }
     outputPath = path;
     PortableSettings settings(QStringLiteral("StreamControlPlus"), QStringLiteral("BroadcastControls"));
     settings.setValue("outputPath", outputPath);
+    updateDisplay(); publish();
+}
+
+void BroadcastControl::chooseAnimationOutput()
+{
+    QString path = QFileDialog::getSaveFileName(this, tr("Choose animation output"),
+        animationOutputPath.isEmpty() ? QStringLiteral("animations.json") : animationOutputPath,
+        tr("JSON files (*.json)"));
+    if (path.isEmpty()) return;
+    if (!path.endsWith(".json", Qt::CaseInsensitive)) path += ".json";
+    const QString name = QFileInfo(path).fileName();
+    if (name.compare("streamcontrol.json", Qt::CaseInsensitive) == 0 ||
+        name.compare("schedule.json", Qt::CaseInsensitive) == 0 ||
+        (!outputPath.isEmpty() && QFileInfo(path).absoluteFilePath().compare(QFileInfo(outputPath).absoluteFilePath(), Qt::CaseInsensitive) == 0)) {
+        animationStatusLabel->setText(tr("Choose a separate file from the dashboard, schedule, and timer outputs."));
+        return;
+    }
+    animationOutputPath = path;
+    PortableSettings settings(QStringLiteral("StreamControlPlus"), QStringLiteral("BroadcastControls"));
+    settings.setValue("animationOutputPath", animationOutputPath);
     updateDisplay(); publish();
 }
 
@@ -239,10 +271,14 @@ void BroadcastControl::updateDisplay()
     runStartButton->setEnabled(runState != "running");
     runPauseButton->setEnabled(runState == "running");
     runStopButton->setEnabled(runState == "running" || runState == "paused");
-    animationOne->setText(tr("Toggle casters: %1").arg(triggerOne ? "ON" : "OFF"));
-    animationTwo->setText(tr("Toggle talent: %1").arg(triggerTwo ? "ON" : "OFF"));
-    animationThree->setText(tr("Toggle lower 3rd: %1").arg(triggerThree ? "ON" : "OFF"));
-    animationFour->setText(tr("Toggle score: %1").arg(triggerFour ? "ON" : "OFF"));
+    animationOne->setText(tr("Animation 1: %1").arg(triggerOne ? "ON" : "OFF"));
+    animationTwo->setText(tr("Animation 2: %1").arg(triggerTwo ? "ON" : "OFF"));
+    animationThree->setText(tr("Animation 3: %1").arg(triggerThree ? "ON" : "OFF"));
+    animationFour->setText(tr("Animation 4: %1").arg(triggerFour ? "ON" : "OFF"));
+    animationFive->setText(tr("Animation 5: %1").arg(triggerFive ? "ON" : "OFF"));
+    animationSix->setText(tr("Animation 6: %1").arg(triggerSix ? "ON" : "OFF"));
+    animationSeven->setText(tr("Animation 7: %1").arg(triggerSeven ? "ON" : "OFF"));
+    animationEight->setText(tr("Animation 8: %1").arg(triggerEight ? "ON" : "OFF"));
     startButton->setText(state == "paused" ? tr("Resume") : tr("Start"));
     startButton->setEnabled(state != "running");
     pauseButton->setEnabled(state == "running");
@@ -250,12 +286,11 @@ void BroadcastControl::updateDisplay()
     const bool editable = state != "running" && state != "paused";
     hours->setEnabled(editable); minutes->setEnabled(editable); seconds->setEnabled(editable);
     outputLabel->setText(outputPath.isEmpty() ? tr("No output file selected") : tr("Output: %1").arg(outputPath));
-    animationOutputLabel->setText(outputLabel->text());
+    animationOutputLabel->setText(animationOutputPath.isEmpty() ? tr("No animation output file selected") : tr("Animation output: %1").arg(animationOutputPath));
 }
 
 void BroadcastControl::publish()
 {
-    if (outputPath.isEmpty()) { setStatus(tr("Choose an output file to publish controls.")); return; }
     QJsonObject timer;
     timer.insert("state", state);
     timer.insert("remaining_ms", double(currentRemaining()));
@@ -268,14 +303,31 @@ void BroadcastControl::publish()
     QJsonObject second; second.insert("value", triggerTwo); second.insert("revision", revisionTwo);
     QJsonObject third; third.insert("value", triggerThree); third.insert("revision", revisionThree);
     QJsonObject fourth; fourth.insert("value", triggerFour); fourth.insert("revision", revisionFour);
-    QJsonObject animations; animations.insert("animation_1", first); animations.insert("animation_2", second); animations.insert("animation_3", third); animations.insert("animation_4", fourth);
-    QJsonObject root; root.insert("version", 1); root.insert("timer", timer); root.insert("run_timer", runTimer); root.insert("animations", animations);
-    QSaveFile file(outputPath);
-    if (!file.open(QIODevice::WriteOnly)) { setStatus(tr("Output failed: %1").arg(file.errorString())); return; }
-    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
-    if (file.write(data) != data.size()) { setStatus(tr("Output failed: %1").arg(file.errorString())); file.cancelWriting(); return; }
-    if (!file.commit()) { setStatus(tr("Output failed: %1").arg(file.errorString())); return; }
-    setStatus(tr("Controls published."));
+    QJsonObject fifth; fifth.insert("value", triggerFive); fifth.insert("revision", revisionFive);
+    QJsonObject sixth; sixth.insert("value", triggerSix); sixth.insert("revision", revisionSix);
+    QJsonObject seventh; seventh.insert("value", triggerSeven); seventh.insert("revision", revisionSeven);
+    QJsonObject eighth; eighth.insert("value", triggerEight); eighth.insert("revision", revisionEight);
+    QJsonObject animations; animations.insert("animation_1", first); animations.insert("animation_2", second); animations.insert("animation_3", third); animations.insert("animation_4", fourth); animations.insert("animation_5", fifth); animations.insert("animation_6", sixth); animations.insert("animation_7", seventh); animations.insert("animation_8", eighth);
+    QJsonObject timerRoot; timerRoot.insert("version", 1); timerRoot.insert("timer", timer); timerRoot.insert("run_timer", runTimer);
+    QJsonObject animationRoot; animationRoot.insert("version", 1); animationRoot.insert("animations", animations);
+    const auto writeOutput = [](const QString &path, const QJsonObject &root) -> QString {
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly)) return file.errorString();
+        const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
+        if (file.write(data) != data.size()) { const QString error = file.errorString(); file.cancelWriting(); return error; }
+        if (!file.commit()) return file.errorString();
+        return QString();
+    };
+    if (outputPath.isEmpty()) setStatus(tr("Choose a timer output file."));
+    else {
+        const QString error = writeOutput(outputPath, timerRoot);
+        setStatus(error.isEmpty() ? tr("Timers published.") : tr("Output failed: %1").arg(error));
+    }
+    if (animationOutputPath.isEmpty()) animationStatusLabel->setText(tr("Choose an animation output file."));
+    else {
+        const QString error = writeOutput(animationOutputPath, animationRoot);
+        animationStatusLabel->setText(error.isEmpty() ? tr("Animations published.") : tr("Animation output failed: %1").arg(error));
+    }
 }
 
 QJsonObject BroadcastControl::remoteState() const

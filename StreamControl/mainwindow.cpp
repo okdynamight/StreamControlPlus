@@ -291,11 +291,19 @@ MainWindow::MainWindow()
         }
         if(actions.isEmpty()){report(tr("No matching schedule fields were available. Configure the dashboard mapping."));return;}
         for(const auto &value:actions){const QString error=applyRemoteAction(value.toObject());if(!error.isEmpty()){report(tr("Could not apply: %1. Earlier fields may have changed.").arg(error));return;}}
+        // Let the toolbar publish only after all mapped fields were applied.
+        scheduleDialog->setProperty("scScheduleApplySucceeded", true);
     });
     QAction *actionSchedulePrevious = new QAction(QStringLiteral("←"), this);
     QAction *actionScheduleApply = new QAction(tr("Apply"), this);
-    actionScheduleApply->setToolTip(tr("Apply current schedule entry to dashboard"));
-    connect(actionScheduleApply, &QAction::triggered, scheduleDialog, &ScheduleDialog::applyCurrent);
+    actionScheduleApply->setToolTip(tr("Apply current schedule entry and publish dashboard"));
+    connect(actionScheduleApply, &QAction::triggered, this, [this, scheduleDialog] {
+        scheduleDialog->setProperty("scScheduleApplySucceeded", false);
+        scheduleDialog->applyCurrent();
+        if (scheduleDialog->property("scScheduleApplySucceeded").toBool()) {
+            saveData();
+        }
+    });
     QAction *actionScheduleNext = new QAction(QStringLiteral("→"), this);
     actionSchedulePrevious->setToolTip(tr("Previous schedule entry"));
     actionScheduleNext->setToolTip(tr("Next schedule entry"));
