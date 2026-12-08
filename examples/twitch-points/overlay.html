@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Twitch subscriber points</title>
+<style>body{color:white;font:32px system-ui,sans-serif;background:transparent}#status{font-size:14px;color:#ffcf75}</style></head>
+<body><strong id="points">--</strong><span> sub points</span><div id="status">Waiting for data…</div>
+<script>
+async function refresh(){
+ try{
+  const response=await fetch('twitch-points.json?cache='+Date.now(),{cache:'no-store'});
+  if(!response.ok) throw new Error('Unavailable');
+  const data=await response.json();
+  if(!Number.isInteger(data.subscription_points)) throw new Error('Invalid data');
+  document.getElementById('points').textContent=data.subscription_points;
+  const age=Date.now()-Date.parse(data.updated_at);
+  document.getElementById('status').textContent=Number.isFinite(age)&&age<180000?'':'Data may be out of date';
+ }catch(e){document.getElementById('status').textContent='Data unavailable';}
+}
+refresh();setInterval(refresh,10000);
+</script></body></html>

@@ -1,0 +1,18 @@
+<!DOCTYPE StreamControl>
+<settings>
+ <altHotkeyHandling>0</altHotkeyHandling>
+ <darkMode>1</darkMode>
+ <format>2</format>
+ <integrations>
+  <lockoutLive>
+   <roomUrl>https://lockout.live/board?id=us-ea3332fc26-f160-46f1-be8a-7d1c09f77961-m2orkfbzac</roomUrl>
+  </lockoutLive>
+ </integrations>
+ <layoutPath>E:\tools\.marathon obs\.BINARY BREAKERS FINAL PACKAGE\SpeedrunControl - Binary Breakers v2\default-sr.xml</layoutPath>
+ <outputPath></outputPath>
+ <useCDATA>0</useCDATA>
+ <websocketControlDisable></websocketControlDisable>
+ <websocketEnable></websocketEnable>
+ <websocketPassword></websocketPassword>
+ <websocketPort>41236</websocketPort>
+</settings>
